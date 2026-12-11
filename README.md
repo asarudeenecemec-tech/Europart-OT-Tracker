@@ -12,3 +12,7 @@ The initial administrator can add additional administrator email addresses from 
 The Firebase web API key is included in the client app by design; restrict it in Google Cloud Console to the app's GitHub Pages referrer and only the APIs this app uses. Firestore Security Rules, not API-key secrecy, protect stored data.
 
 HR/Payroll admins also have an **HR Records** dashboard with all-time entries, year/month filters, period totals, and Excel export for the selected period. Payroll amounts in this historical view are calculated using the employee's current hourly rate.
+
+## Installable web app
+
+The GitHub Pages site includes `manifest.webmanifest`, 192px/512px app icons, and a service worker for PWABuilder's installability checks. After Pages deploys, submit `https://asarudeenecemec-tech.github.io/Europart-OT-Tracker/` to PWABuilder and choose its Android packaging option. Keep the signing key and passwords securely backed up. A Trusted Web Activity needs the generated Digital Asset Links file hosted at the origin root (`https://asarudeenecemec-tech.github.io/.well-known/assetlinks.json`) for verified full-screen launch.

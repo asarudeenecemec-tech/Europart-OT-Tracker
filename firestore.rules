@@ -1,0 +1,44 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function userEmail() {
+      return request.auth.token.email.lower();
+    }
+
+    function isAdmin() {
+      return signedIn()
+        && (userEmail() == 'm.asarudeen@europart.net'
+          || exists(/databases/$(database)/documents/admins/$(userEmail())));
+    }
+
+    match /admins/{email} {
+      allow get: if isAdmin() || (signedIn() && email == userEmail());
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        || (signedIn()
+          && userEmail() == 'm.asarudeen@europart.net'
+          && email == 'm.asarudeen@europart.net');
+      allow update: if (isAdmin() && email != 'm.asarudeen@europart.net')
+        || (signedIn()
+          && userEmail() == 'm.asarudeen@europart.net'
+          && email == 'm.asarudeen@europart.net');
+      allow delete: if isAdmin() && email != 'm.asarudeen@europart.net';
+    }
+
+    match /employees/{employeeId} {
+      allow read, write: if signedIn();
+    }
+
+    match /records/{recordId} {
+      allow read, write: if signedIn();
+    }
+
+    match /payroll/{employeeId} {
+      allow read, write: if isAdmin();
+    }
+  }
+}

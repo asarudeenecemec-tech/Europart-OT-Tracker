@@ -1,2 +1,10 @@
 # Europart-OT-Tracker
 Track extra work hours, calculate overtime automatically, and keep payroll-ready records in one simple place
+
+## Firebase setup
+
+The app uses Firebase Authentication and Cloud Firestore. Configure **Email/Password** and **Google** sign-in in Firebase Authentication. In Firebase Authentication settings, add the app's GitHub Pages domain to the authorized domains for Google sign-in.
+
+Create a Firestore database, then publish the rules in `firestore.rules` using the Firebase Console (**Firestore Database → Rules**) or Firebase CLI. The initial HR/Payroll administrator is `M.Asarudeen@europart.net`; keep the matching bootstrap email in both the app and Firestore rules. That account signs in and initializes the shared employee and overtime data. Existing records saved in that browser's local storage are imported on first initialization.
+
+The initial administrator can add additional administrator email addresses from the **Admin Users** tab. Those users must also have a Firebase Authentication account with the same email address. Employee details and overtime records are shared in Firestore; payroll rates and amounts are stored separately and readable/writable only by admins through the Firestore rules.

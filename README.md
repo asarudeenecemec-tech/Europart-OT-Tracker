@@ -15,6 +15,8 @@ HR/Payroll admins also have an **HR Records** dashboard with all-time entries, y
 
 Use the **Dark/Light** button in the header to change the theme. The selection is saved on the current device; before a manual selection, the app follows the device's color preference.
 
+The **OT Records** view can filter entries by payroll cycle, running inclusively from the 21st of the previous month through the 20th of the selected month. Filtered records can be exported to Excel; adding a record while a cycle is selected defaults its date to that cycle, and the date can still be edited.
+
 ## Installable web app
 
 The GitHub Pages site includes `manifest.webmanifest`, 192px/512px app icons, and a service worker for PWABuilder's installability checks. After Pages deploys, submit `https://asarudeenecemec-tech.github.io/Europart-OT-Tracker/` to PWABuilder and choose its Android packaging option. Keep the signing key and passwords securely backed up. A Trusted Web Activity needs the generated Digital Asset Links file hosted at the origin root (`https://asarudeenecemec-tech.github.io/.well-known/assetlinks.json`) for verified full-screen launch.

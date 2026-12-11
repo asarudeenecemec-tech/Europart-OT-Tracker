@@ -179,7 +179,7 @@ if(matchMedia('(prefers-color-scheme: dark)').addEventListener)matchMedia('(pref
 updateThemeButton();
 const hue=s=>COL[[...s].reduce((a,c)=>a+c.charCodeAt(0),0)%COL.length];
 const av=(n,c='')=>{const t=(n.trim()[0]||'?').toUpperCase();return `<div class="av ${c}" style="background:${hue(n)}">${esc(t)}</div>`};
-let tab='Dashboard',sel=null,q='',dep='All',hrDep='All',rf='All',hrYear='All',hrMonth='All',isHR=false;const SEL=new Set();
+let tab='Dashboard',sel=null,q='',dep='All',hrDep='All',rf='All',otCycle='All',hrYear='All',hrMonth='All',isHR=false;const SEL=new Set();
 const TABS=['Dashboard','Employees','OT Records','HR / Payroll','HR Records'];
 function toast(t){let n=$('toast');if(!n){n=document.createElement('div');n.id='toast';n.style.cssText='position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:#10182f;color:#fff;padding:12px 18px;border-radius:10px;z-index:30;font-size:14px;max-width:92%;box-shadow:0 6px 20px rgba(0,0,0,.3)';document.body.appendChild(n)}n.textContent=t;n.style.display='block';clearTimeout(n.t);n.t=setTimeout(()=>n.style.display='none',4200)}
 async function enter(){const e=$('em').value.trim(),p=$('pw').value;if(!e||!p){$('err').textContent='Enter your email and password.';return}
@@ -233,11 +233,48 @@ function detail(e){
  return `<button class="back" id="bk">← All employees</button><div class="card prof">${av(e.name,'lg')}<div class="m"><h2 style="margin:0">${esc(e.name)}</h2><div class="note">${esc(e.des)} · ${esc(e.dep)}${e.loc?' · '+esc(e.loc):''}${e.mgr?'<br>Manager: '+esc(e.mgr):''}</div></div><div class="flex" style="flex:none"><button data-ee="${e.i}">✎ Edit</button><button class="xl" data-x="${e.i}">⬇ Excel</button></div></div>
  <div class="kpis">${kpi('⏱️','#fef3c7','Total OT',hm(e.hrs))}${kpi('📅','#dcfce7','OT days',e.days)}${kpi('📈','#ede9fe','Avg per day',e.days?hm(e.hrs/e.days):0)}${isHR?kpi('💵','#e0f2fe','Rate / hour',aed(e.rate)):kpi('✅','#dbeafe','Status','<span class="pill">Pending</span>')}${isHR?kpi('💰','#d1fae5','Total amount',aed(e.amt)):''}</div>
  <div class="card tw"><h3>Daily records</h3><table><tr><th>Date</th><th>From</th><th>To</th><th>Time</th>${isHR?'<th>Amount</th>':''}<th>Remarks</th></tr>${rows}</table></div>`}
-function recs(){const src=rf==='All'?E:[E[+rf]];
- const all=src.flatMap(e=>e.all.map(x=>({e,x}))).sort((a,b)=>b.x.d.localeCompare(a.x.d)).slice(0,100);
- return `<div class="card flex"><select id="rfs"><option value="All">All employees</option>${E.map(e=>`<option value="${e.i}" ${String(e.i)===rf?'selected':''}>${esc(e.name)}</option>`).join('')}</select><button class="primary" id="ar" style="margin:0">＋ Add record</button><button class="xl" data-x="all">⬇ Excel</button></div>
- <div class="card tw"><h3>OT records <span class="note">(latest 100 shown, tap Edit to correct a mistake)</span></h3><table><tr><th>Employee</th><th>Date</th><th>From</th><th>To</th><th>Time</th>${isHR?'<th>Amount</th>':''}<th>Remarks</th><th></th></tr>${all.map(({e,x})=>`<tr><td><span style="display:inline-flex;gap:8px;align-items:center">${av(e.name,'sm')}${esc(e.name)}</span></td><td>${dt(x.d)}${x.out?' <span class="pill o">outside period</span>':''}</td><td>${tm(x.f)}</td><td>${tm(x.t)}</td><td>${hm(x.h)}</td>${isHR?`<td class="amt">${aed(x.h*e.rate)}</td>`:''}<td>${esc(x.r||'—')}</td><td><button data-er="${e.i}:${x.k}">✎ Edit</button></td></tr>`).join('')}</table></div>
- <p class="note">Records marked “outside period” are not counted in totals. Change the date to bring one back in.</p>`}
+function payrollCycleForDate(value){
+ const [year,month,day]=value.split('-').map(Number),end=new Date(Date.UTC(year,month-1+(day>20?1:0),20));
+ const endDate=end.toISOString().slice(0,10),startDate=new Date(Date.UTC(end.getUTCFullYear(),end.getUTCMonth()-1,21)).toISOString().slice(0,10);
+ return {key:endDate,start:startDate,end:endDate}
+}
+function newRecordDate(){
+ const now=new Date(),today=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
+ if(otCycle==='All')return today;
+ const cycle=payrollCycleForDate(otCycle);
+ return today>=cycle.start&&today<=cycle.end?today:cycle.end
+}
+function payrollCycleLabel(cycle){
+ const short=date=>{const [y,m,d]=date.split('-');return `${d} ${new Date(Date.UTC(+y,+m-1,+d)).toLocaleString('en',{month:'short',timeZone:'UTC'})} ${y}`};
+ return `${short(cycle.start)} – ${short(cycle.end)}`
+}
+function payrollCycles(){
+ const recorded=E.flatMap(e=>e.all.map(x=>payrollCycleForDate(x.d)));
+ const today=new Date(),current=payrollCycleForDate(`${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-${String(today.getDate()).padStart(2,'0')}`);
+ const startKey=recorded.length?recorded.reduce((min,c)=>c.key<min?c.key:min,current.key):current.key;
+ const endKey=recorded.reduce((max,c)=>c.key>max?c.key:max,current.key);
+ const [year,month]=startKey.split('-').map(Number),[endYear,endMonth]=endKey.split('-').map(Number);
+ const cycles=[];
+ for(let cursor=new Date(Date.UTC(year,month-1,20)),last=Date.UTC(endYear,endMonth-1,20);cursor.getTime()<=last;cursor=new Date(Date.UTC(cursor.getUTCFullYear(),cursor.getUTCMonth()+1,20))){
+  cycles.push(payrollCycleForDate(cursor.toISOString().slice(0,10)))
+ }
+ return cycles.reverse()
+}
+function filteredOtRecords(){
+ const cycle=otCycle==='All'?null:payrollCycleForDate(otCycle);
+ const src=rf==='All'?E:[E[+rf]];
+ const records=src.flatMap(e=>e.all.map(x=>({e,x})))
+  .filter(({x})=>!cycle||(x.d>=cycle.start&&x.d<=cycle.end))
+  .sort((a,b)=>b.x.d.localeCompare(a.x.d)||a.e.name.localeCompare(b.e.name));
+ return records
+}
+function recs(){
+ const all=filteredOtRecords(),visible=otCycle==='All'?all.slice(0,100):all,cycles=payrollCycles(),cycle=cycles.find(c=>c.key===otCycle);
+ const cycleLabel=cycle?payrollCycleLabel(cycle):'All payroll periods';
+ return `<div class="card"><h3>Payroll-period records</h3><p class="note">Payroll cycles run from the 21st of the previous month through the 20th of the selected month, inclusive. Choose a cycle to see and export only those entries. When a cycle is selected, Add record defaults to a date within that cycle; the date remains editable.</p><div class="flex"><label style="margin:0;min-width:220px">Payroll period<select id="otCycle"><option value="All" ${otCycle==='All'?'selected':''}>All payroll periods</option>${cycles.map(c=>`<option value="${c.key}" ${c.key===otCycle?'selected':''}>${payrollCycleLabel(c)}</option>`).join('')}</select></label><label style="margin:0;min-width:180px">Employee<select id="rfs"><option value="All">All employees</option>${E.map(e=>`<option value="${e.i}" ${String(e.i)===rf?'selected':''}>${esc(e.name)}</option>`).join('')}</select></label><button class="primary" id="ar" style="margin:0">＋ Add record</button><button class="xl" data-x="records-view">⬇ Download filtered Excel</button></div></div>
+ <div class="card tw"><h3>OT records · ${cycleLabel} <span class="note">(${otCycle==='All'?`latest ${visible.length} of ${all.length}`:`${all.length} entries`})</span></h3><table><tr><th>Employee</th><th>Date</th><th>From</th><th>To</th><th>Time</th>${isHR?'<th>Amount</th>':''}<th>Remarks</th><th></th></tr>${visible.map(({e,x})=>`<tr><td><span style="display:inline-flex;gap:8px;align-items:center">${av(e.name,'sm')}${esc(e.name)}</span></td><td>${dt(x.d)}${x.out?' <span class="pill o">outside period</span>':''}</td><td>${tm(x.f)}</td><td>${tm(x.t)}</td><td>${hm(x.h)}</td>${isHR?`<td class="amt">${aed(x.h*e.rate)}</td>`:''}<td>${esc(x.r||'—')}</td><td><button data-er="${e.i}:${x.k}">✎ Edit</button></td></tr>`).join('')||`<tr><td colspan="${isHR?9:8}">No records match this payroll period and employee.</td></tr>`}</table></div>
+ <p class="note">Records marked “outside reporting period” are not counted in the existing overtime totals. The payroll-period filter above includes records by their date.</p>`
+}
 function hrRecords(){
  if(!isHR){toast('Only authorized to HR/Payroll -Admins');return ''}
  const years=[...new Set(E.flatMap(e=>e.all.map(x=>x.d.slice(0,4))))].sort().reverse();
@@ -267,6 +304,7 @@ function bind(){document.querySelectorAll('[data-i]').forEach(r=>r.onclick=ev=>{
  const ae=$('ae');if(ae)ae.onclick=()=>empForm(null);
  const ar=$('ar');if(ar)ar.onclick=()=>recForm(rf==='All'?null:+rf,null);
  const rs=$('rfs');if(rs)rs.onchange=()=>{rf=rs.value;draw()};
+ const oc=$('otCycle');if(oc)oc.onchange=()=>{otCycle=oc.value;draw()};
  const hy=$('hrYear');if(hy)hy.onchange=()=>{hrYear=hy.value;draw()};
  const hmSelect=$('hrMonth');if(hmSelect)hmSelect.onchange=()=>{hrMonth=hmSelect.value;draw()};
  const hrExport=$('hrRecordsExport');if(hrExport)hrExport.onclick=()=>exportXlsx('hr-records');
@@ -293,7 +331,7 @@ function empForm(i){const e=i==null?{name:'',dep:'',des:'',loc:'',mgr:'',rate:0}
   const n=$('fn').value.trim();if(!n)return 'Please enter a name.';
   const o={name:n,dep:$('fd').value.trim()||'—',des:$('fg').value.trim()||'—',loc:$('fl').value.trim(),mgr:$('fm').value.trim(),rate:isHR?Math.max(0,+$('fr').value||0):e.rate,recs:i==null?[]:D[i].recs};
   if(i==null){D.push(o);sel=D.length-1;tab='Employees'}else D[i]=o})}
-function recForm(i,k){const ne=k==null;const r=ne?[new Date().toISOString().slice(0,10),1020,1140,2,'']:D[i].recs[k];
+function recForm(i,k){const ne=k==null;const r=ne?[newRecordDate(),1020,1140,2,'']:D[i].recs[k];
  const eo=E.map(e=>`<option value="${e.i}" ${e.i===i?'selected':''}>${esc(e.name)}</option>`).join('');
  modal(ne?'Add OT record':'Edit OT record',`<label>Employee</label><select id="re" ${ne?'':'disabled'}>${eo}</select><label>Date</label><input id="rd" type="date" value="${r[0]}"><div class="two"><div><label>From</label><input id="rf1" type="time" value="${r[1]==null?'':tm(r[1])}"></div><div><label>To</label><input id="rt" type="time" value="${r[2]==null?'':tm(r[2])}"></div></div><label>OT hours (auto-calculated from From and To, you can adjust)</label><input id="rh" type="number" step="0.01" min="0" value="${r[3]}"><div class="note" id="rn">${hm(r[3])}</div><label>Remarks</label><input id="rr" value="${esc(r[4]||'')}">`,()=>{
   const d=$('rd').value,h=+$('rh').value;if(!d)return 'Please pick a date.';if(!(h>0))return 'OT hours must be more than 0.';
@@ -323,8 +361,23 @@ function exportHrRecords(){
  const period=(hrYear==='All'?'all-years':hrYear)+(hrMonth==='All'?'':'-'+hrMonth);
  try{downloadWorkbook(wb,`Europart_OT_Records_${period}.xlsx`)}catch(e){console.error('Excel export failed',e);toast('Could not create the Excel file. Please try again.')}
 }
+function exportOtRecords(){
+ const rows=filteredOtRecords(),R=v=>Math.round(v*100)/100,wb=XLSX.utils.book_new();
+ const add=(n,data,wd)=>{const ws=XLSX.utils.aoa_to_sheet(data);ws['!cols']=wd.map(x=>({wch:x}));XLSX.utils.book_append_sheet(wb,ws,n)};
+ if(!rows.length){toast('There are no overtime records in this selection.');return}
+ const byEmployee=new Map();
+ rows.forEach(({e,x})=>{const key=e.i,v=byEmployee.get(key)||{e,count:0,days:new Set(),hours:0,amount:0};v.count++;v.days.add(x.d);v.hours+=x.h;v.amount+=x.h*e.rate;byEmployee.set(key,v)});
+ const employees=[...byEmployee.values()].sort((a,b)=>a.e.name.localeCompare(b.e.name));
+ add('Summary',[['Employee','Department','OT records','OT days','OT hours',...(isHR?['Current rate AED/h','Amount AED']:[])],...employees.map(v=>[v.e.name,v.e.dep,v.count,v.days.size,R(v.hours),...(isHR?[R(v.e.rate),R(v.amount)]:[])]),['TOTAL','',rows.length,new Set(rows.map(({e,x})=>e.i+'_'+x.d)).size,R(rows.reduce((t,{x})=>t+x.h,0)),...(isHR?['',R(rows.reduce((t,{e,x})=>t+x.h*e.rate,0))]:[])]],[28,22,12,10,12,19,14]);
+ add('All Records',[['Date','Employee','Department','From','To','OT hours',...(isHR?['Current rate AED/h','Amount AED']:[]),'Remarks'],...rows.map(({e,x})=>[x.d,e.name,e.dep,tm(x.f),tm(x.t),R(x.h),...(isHR?[R(e.rate),R(x.h*e.rate)]:[]),x.r||''])],[13,28,22,10,10,12,19,14,36]);
+ const cycle=otCycle==='All'?null:payrollCycleForDate(otCycle);
+ const period=cycle?`${cycle.start}_to_${cycle.end}`:'all-periods';
+ const person=rf==='All'?'all-employees':E[+rf].name.replace(/[^A-Za-z0-9]+/g,'_');
+ try{downloadWorkbook(wb,`Europart_OT_${period}_${person}.xlsx`)}catch(e){console.error('Excel export failed',e);toast('Could not create the Excel file. Please try again.')}
+}
 function exportXlsx(w){
  if(w==='hr-records')return exportHrRecords();
+ if(w==='records-view')return exportOtRecords();
  if(w==='pay'&&!isHR){toast('Only authorized to HR/Payroll -Admins');return}
  const a=(w==='all'||w==='pay')?E:[E[+w]],R=v=>Math.round(v*100)/100;
  if(!a.length||!a[0]){toast('There are no records to export.');return}

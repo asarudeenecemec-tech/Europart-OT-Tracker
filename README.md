@@ -10,3 +10,5 @@ Create a Firestore database, then publish the rules in `firestore.rules` using t
 The initial administrator can add additional administrator email addresses from the **Admin Users** tab. Those users must also have a Firebase Authentication account with the same email address. Employee details and overtime records are shared in Firestore; payroll rates and amounts are stored separately and readable/writable only by admins through the Firestore rules.
 
 The Firebase web API key is included in the client app by design; restrict it in Google Cloud Console to the app's GitHub Pages referrer and only the APIs this app uses. Firestore Security Rules, not API-key secrecy, protect stored data.
+
+HR/Payroll admins also have an **HR Records** dashboard with all-time entries, year/month filters, period totals, and Excel export for the selected period. Payroll amounts in this historical view are calculated using the employee's current hourly rate.

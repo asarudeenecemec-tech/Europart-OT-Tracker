@@ -166,8 +166,8 @@ const dt=s=>{const[y,m,d]=s.split('-');return d+'/'+m+'/'+y};
 const $=id=>document.getElementById(id);
 const hue=s=>COL[[...s].reduce((a,c)=>a+c.charCodeAt(0),0)%COL.length];
 const av=(n,c='')=>{const t=(n.trim()[0]||'?').toUpperCase();return `<div class="av ${c}" style="background:${hue(n)}">${esc(t)}</div>`};
-let tab='Dashboard',sel=null,q='',dep='All',hrDep='All',rf='All',isHR=false;const SEL=new Set();
-const TABS=['Dashboard','Employees','OT Records','HR / Payroll'];
+let tab='Dashboard',sel=null,q='',dep='All',hrDep='All',rf='All',hrYear='All',hrMonth='All',isHR=false;const SEL=new Set();
+const TABS=['Dashboard','Employees','OT Records','HR / Payroll','HR Records'];
 function toast(t){let n=$('toast');if(!n){n=document.createElement('div');n.id='toast';n.style.cssText='position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:#10182f;color:#fff;padding:12px 18px;border-radius:10px;z-index:30;font-size:14px;max-width:92%;box-shadow:0 6px 20px rgba(0,0,0,.3)';document.body.appendChild(n)}n.textContent=t;n.style.display='block';clearTimeout(n.t);n.t=setTimeout(()=>n.style.display='none',4200)}
 async function enter(){const e=$('em').value.trim(),p=$('pw').value;if(!e||!p){$('err').textContent='Enter your email and password.';return}
  try{$('err').textContent='';await auth.signInWithEmailAndPassword(e,p)}catch(err){$('err').textContent=authMessage(err)}}
@@ -190,11 +190,11 @@ auth.onAuthStateChanged(async user=>{
   const m=$('meav');m.className='av sm';m.style.background='#0b3d91';m.textContent=(email[0]||'U').toUpperCase();draw()
  }catch(err){console.error('Firebase initialization failed',err);$('err').textContent='Could not load Firestore records. Check the Firebase setup and security rules.';await auth.signOut()}
 });
-function draw(){const tabs=isHR?[...TABS,'Admin Users']:TABS;$('nav').innerHTML=tabs.map(t=>`<button class="${t===tab?'on':''}" data-t="${t}">${t==='HR / Payroll'&&!isHR?'🔒 ':''}${t}</button>`).join('');
+function draw(){const tabs=isHR?[...TABS,'Admin Users']:TABS;$('nav').innerHTML=tabs.map(t=>`<button class="${t===tab?'on':''}" data-t="${t}">${(t==='HR / Payroll'||t==='HR Records')&&!isHR?'🔒 ':''}${t}</button>`).join('');
  $('nav').querySelectorAll('button').forEach(b=>b.onclick=()=>{const t=b.dataset.t;
-  if((t==='HR / Payroll'||t==='Admin Users')&&!isHR){toast('Only authorized to HR/Payroll -Admins');return}
+  if((t==='HR / Payroll'||t==='HR Records'||t==='Admin Users')&&!isHR){toast('Only authorized to HR/Payroll -Admins');return}
   tab=t;sel=null;draw()});
- $('view').innerHTML=sel!==null?detail(E[sel]):({Dashboard:dash,Employees:emps,'OT Records':recs,'HR / Payroll':hr,'Admin Users':adminsView})[tab]();
+ $('view').innerHTML=sel!==null?detail(E[sel]):({Dashboard:dash,Employees:emps,'OT Records':recs,'HR / Payroll':hr,'HR Records':hrRecords,'Admin Users':adminsView})[tab]();
  bind()}
 const sum=a=>a.reduce((s,e)=>s+e.hrs,0),dsum=a=>a.reduce((s,e)=>s+e.days,0),asum=a=>a.reduce((s,e)=>s+e.amt,0);
 const kpi=(ic,bg,l,v)=>`<div class="kpi"><div class="ic" style="background:${bg}">${ic}</div><div><small>${l}</small><b>${v}</b></div></div>`;
@@ -225,6 +225,19 @@ function recs(){const src=rf==='All'?E:[E[+rf]];
  return `<div class="card flex"><select id="rfs"><option value="All">All employees</option>${E.map(e=>`<option value="${e.i}" ${String(e.i)===rf?'selected':''}>${esc(e.name)}</option>`).join('')}</select><button class="primary" id="ar" style="margin:0">＋ Add record</button><button class="xl" data-x="all">⬇ Excel</button></div>
  <div class="card tw"><h3>OT records <span class="note">(latest 100 shown, tap Edit to correct a mistake)</span></h3><table><tr><th>Employee</th><th>Date</th><th>From</th><th>To</th><th>Time</th>${isHR?'<th>Amount</th>':''}<th>Remarks</th><th></th></tr>${all.map(({e,x})=>`<tr><td><span style="display:inline-flex;gap:8px;align-items:center">${av(e.name,'sm')}${esc(e.name)}</span></td><td>${dt(x.d)}${x.out?' <span class="pill o">outside period</span>':''}</td><td>${tm(x.f)}</td><td>${tm(x.t)}</td><td>${hm(x.h)}</td>${isHR?`<td class="amt">${aed(x.h*e.rate)}</td>`:''}<td>${esc(x.r||'—')}</td><td><button data-er="${e.i}:${x.k}">✎ Edit</button></td></tr>`).join('')}</table></div>
  <p class="note">Records marked “outside period” are not counted in totals. Change the date to bring one back in.</p>`}
+function hrRecords(){
+ if(!isHR){toast('Only authorized to HR/Payroll -Admins');return ''}
+ const years=[...new Set(E.flatMap(e=>e.all.map(x=>x.d.slice(0,4))))].sort().reverse();
+ const months=['01','02','03','04','05','06','07','08','09','10','11','12'];
+ const monthNames=['January','February','March','April','May','June','July','August','September','October','November','December'];
+ const all=hrFilteredRecords();
+ const people=new Set(all.map(({e})=>e.i)).size,hours=all.reduce((t,{x})=>t+x.h,0),amount=all.reduce((t,{e,x})=>t+x.h*e.rate,0);
+ return `<div class="card"><h2 style="margin:0 0 4px">HR/Payroll Records</h2><p class="note">All overtime entries across every year. Choose a year and month to filter the dashboard and Excel export. Payroll amounts use each employee's current hourly rate.</p></div>
+ <div class="card flex"><label style="margin:0;min-width:120px">Year<select id="hrYear"><option value="All">All years</option>${years.map(y=>`<option value="${y}" ${y===hrYear?'selected':''}>${y}</option>`).join('')}</select></label><label style="margin:0;min-width:150px">Month<select id="hrMonth"><option value="All">All months</option>${months.map((m,i)=>`<option value="${m}" ${m===hrMonth?'selected':''}>${monthNames[i]}</option>`).join('')}</select></label><button class="xl" id="hrRecordsExport">⬇ Download filtered Excel</button></div>
+ <div class="kpis">${kpi('🧾','#dbeafe','OT records',all.length)}${kpi('👥','#dcfce7','Employees',people)}${kpi('⏱️','#fef3c7','OT hours',fmt(hours))}${kpi('💰','#d1fae5','OT amount',aed(amount))}</div>
+ <div class="card tw"><h3>All overtime entries (${all.length})</h3><table><tr><th>Date</th><th>Employee</th><th>Department</th><th>From</th><th>To</th><th>Hours</th><th>Current rate</th><th>Amount</th><th>Remarks</th></tr>${all.map(({e,x})=>`<tr><td>${dt(x.d)}</td><td>${esc(e.name)}</td><td>${esc(e.dep)}</td><td>${tm(x.f)}</td><td>${tm(x.t)}</td><td>${fmt(x.h)}</td><td>${aed(e.rate)}</td><td class="amt">${aed(x.h*e.rate)}</td><td>${esc(x.r||'—')}</td></tr>`).join('')||'<tr><td colspan="9">No records match this period.</td></tr>'}</table></div>`
+}
+function hrFilteredRecords(){return E.flatMap(e=>e.all.map(x=>({e,x}))).filter(({x})=>(hrYear==='All'||x.d.slice(0,4)===hrYear)&&(hrMonth==='All'||x.d.slice(5,7)===hrMonth)).sort((a,b)=>b.x.d.localeCompare(a.x.d)||a.e.name.localeCompare(b.e.name))}
 function hr(){const deps=['All',...new Set(E.map(e=>e.dep))];const a=E.filter(e=>hrDep==='All'||e.dep===hrDep);
  const s=a.filter(e=>SEL.has(e.i)),base=s.length?s:a;
  return `<div class="sel"><b>${s.length?s.length+' selected':'All '+a.length+' shown'}</b> · ${hm(sum(base))} · <span class="amt" style="font-size:18px">${aed(asum(base))}</span><div class="note">Amount = OT time × rate per hour. Minutes count automatically (30 min at AED 10/h = AED 5.00).</div></div>
@@ -241,6 +254,9 @@ function bind(){document.querySelectorAll('[data-i]').forEach(r=>r.onclick=ev=>{
  const ae=$('ae');if(ae)ae.onclick=()=>empForm(null);
  const ar=$('ar');if(ar)ar.onclick=()=>recForm(rf==='All'?null:+rf,null);
  const rs=$('rfs');if(rs)rs.onchange=()=>{rf=rs.value;draw()};
+ const hy=$('hrYear');if(hy)hy.onchange=()=>{hrYear=hy.value;draw()};
+ const hmSelect=$('hrMonth');if(hmSelect)hmSelect.onchange=()=>{hrMonth=hmSelect.value;draw()};
+ const hrExport=$('hrRecordsExport');if(hrExport)hrExport.onclick=()=>exportXlsx('hr-records');
  const hd=$('hd');if(hd)hd.onchange=()=>{hrDep=hd.value;SEL.clear();draw()};
  const sa=$('sa');if(sa)sa.onchange=()=>{E.filter(e=>hrDep==='All'||e.dep===hrDep).forEach(e=>sa.checked?SEL.add(e.i):SEL.delete(e.i));draw()};
  document.querySelectorAll('[data-sel]').forEach(c=>c.onchange=()=>{c.checked?SEL.add(+c.dataset.sel):SEL.delete(+c.dataset.sel);draw()});
@@ -274,10 +290,31 @@ function recForm(i,k){const ne=k==null;const r=ne?[new Date().toISOString().slic
  const calc=()=>{const a=fromT($('rf1').value),b=fromT($('rt').value);if(a==null||b==null)return;let m=b-a;if(m<0)m+=1440;$('rh').value=Math.round(m/60*100)/100;$('rn').textContent=hm(m/60)};
  $('rf1').onchange=calc;$('rt').onchange=calc;$('rh').oninput=()=>$('rn').textContent=hm(+$('rh').value||0);
  const md=$('md');if(md){let arm=0;md.onclick=()=>{if(!arm){arm=1;md.textContent='Tap again to delete';return}D[i].recs.splice(k,1);$('modal').innerHTML='';save();build();draw();toast('Record deleted.')}}}
-async function exportXlsx(w){
- const dl=await claude.use('downloads').catch(()=>null);
- if(!dl){toast('Download is not available in this view. Open the artifact on claude.ai.');return}
+function downloadWorkbook(wb,name){
+ const blob=new Blob([XLSX.write(wb,{bookType:'xlsx',type:'array'})],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+ const url=URL.createObjectURL(blob),a=document.createElement('a');
+ a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000)
+}
+function exportHrRecords(){
+ if(!isHR){toast('Only authorized to HR/Payroll -Admins');return}
+ const rows=hrFilteredRecords(),R=v=>Math.round(v*100)/100,wb=XLSX.utils.book_new();
+ const add=(n,data,wd)=>{const ws=XLSX.utils.aoa_to_sheet(data);ws['!cols']=wd.map(x=>({wch:x}));XLSX.utils.book_append_sheet(wb,ws,n)};
+ const byEmployee=new Map();
+ rows.forEach(({e,x})=>{const key=e.i,v=byEmployee.get(key)||{e,count:0,days:new Set(),hours:0,amount:0};v.count++;v.days.add(x.d);v.hours+=x.h;v.amount+=x.h*e.rate;byEmployee.set(key,v)});
+ const employees=[...byEmployee.values()].sort((a,b)=>a.e.name.localeCompare(b.e.name));
+ add('Summary',[['Employee','Department','OT records','OT days','OT hours','Current rate AED/h','Amount AED'],...employees.map(v=>[v.e.name,v.e.dep,v.count,v.days.size,R(v.hours),R(v.e.rate),R(v.amount)]),['TOTAL','',rows.length,new Set(rows.map(({e,x})=>e.i+'_'+x.d)).size,R(rows.reduce((t,{x})=>t+x.h,0)),'',R(rows.reduce((t,{e,x})=>t+x.h*e.rate,0))]],[28,22,12,10,12,19,14]);
+ add('All Records',[['Date','Employee','Department','From','To','OT hours','Current rate AED/h','Amount AED','Remarks'],...rows.map(({e,x})=>[x.d,e.name,e.dep,tm(x.f),tm(x.t),R(x.h),R(e.rate),R(x.h*e.rate),x.r||''])],[13,28,22,10,10,12,19,14,36]);
+ const departments=new Map();
+ rows.forEach(({e,x})=>{const v=departments.get(e.dep)||{employees:new Set(),records:0,hours:0,amount:0};v.employees.add(e.i);v.records++;v.hours+=x.h;v.amount+=x.h*e.rate;departments.set(e.dep,v)});
+ add('By Department',[['Department','Employees','OT records','OT hours','Amount AED'],...[...departments].sort(([a],[b])=>a.localeCompare(b)).map(([name,v])=>[name,v.employees.size,v.records,R(v.hours),R(v.amount)])],[26,12,12,12,15]);
+ const period=(hrYear==='All'?'all-years':hrYear)+(hrMonth==='All'?'':'-'+hrMonth);
+ try{downloadWorkbook(wb,`Europart_OT_Records_${period}.xlsx`)}catch(e){console.error('Excel export failed',e);toast('Could not create the Excel file. Please try again.')}
+}
+function exportXlsx(w){
+ if(w==='hr-records')return exportHrRecords();
+ if(w==='pay'&&!isHR){toast('Only authorized to HR/Payroll -Admins');return}
  const a=(w==='all'||w==='pay')?E:[E[+w]],R=v=>Math.round(v*100)/100;
+ if(!a.length||!a[0]){toast('There are no records to export.');return}
  const wb=XLSX.utils.book_new();
  const add=(n,rows,wd)=>{const ws=XLSX.utils.aoa_to_sheet(rows);ws['!cols']=wd.map(x=>({wch:x}));XLSX.utils.book_append_sheet(wb,ws,n)};
  add('Summary',[['Employee','Department','Designation','Location','Manager','OT Days','OT Hours (decimal)','OT Time',...(isHR?['Rate AED/h','Amount AED']:[])],...a.map(e=>[e.name,e.dep,e.des,e.loc,e.mgr,e.days,R(e.hrs),hm(e.hrs),...(isHR?[e.rate,R(e.amt)]:[])]),['TOTAL','','','','',dsum(a),R(sum(a)),hm(sum(a)),...(isHR?['',R(asum(a))]:[])]],[26,22,22,14,16,9,17,10,11,12]);
@@ -285,5 +322,6 @@ async function exportXlsx(w){
  const g={};a.forEach(e=>{(g[e.dep]=g[e.dep]||[0,0,0,0]);g[e.dep][0]++;g[e.dep][1]+=e.days;g[e.dep][2]+=e.hrs;g[e.dep][3]+=e.amt});
  add('By Department',[['Department','Employees','OT Days','OT Hours',...(isHR?['Amount AED']:[])],...Object.entries(g).map(([n,v])=>[n,v[0],v[1],R(v[2]),...(isHR?[R(v[3])]:[])])],[24,11,10,12,13]);
  const name=w==='all'?'Europart_Overtime_21Oct-20Nov2024.xlsx':w==='pay'?'Europart_Payroll_Overtime.xlsx':`Overtime_${a[0].name.replace(/[^A-Za-z0-9]+/g,'_')}.xlsx`;
- try{await dl.save({filename:name,data:XLSX.write(wb,{bookType:'xlsx',type:'array'})})}catch(e){if(e&&e.code!=='declined')toast('Could not save the file ('+((e&&e.code)||'error')+').')}}
+ try{downloadWorkbook(wb,name)}catch(e){console.error('Excel export failed',e);toast('Could not create the Excel file. Please try again.')}
+}
 </script></body></html>

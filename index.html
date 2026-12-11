@@ -271,8 +271,8 @@ function filteredOtRecords(){
 function recs(){
  const all=filteredOtRecords(),visible=otCycle==='All'?all.slice(0,100):all,cycles=payrollCycles(),cycle=cycles.find(c=>c.key===otCycle);
  const cycleLabel=cycle?payrollCycleLabel(cycle):'All payroll periods';
- return `<div class="card"><h3>Payroll-period records</h3><p class="note">Payroll cycles run from the 21st of the previous month through the 20th of the selected month, inclusive. Choose a cycle to see and export only those entries. When a cycle is selected, Add record defaults to a date within that cycle; the date remains editable.</p><div class="flex"><label style="margin:0;min-width:220px">Payroll period<select id="otCycle"><option value="All" ${otCycle==='All'?'selected':''}>All payroll periods</option>${cycles.map(c=>`<option value="${c.key}" ${c.key===otCycle?'selected':''}>${payrollCycleLabel(c)}</option>`).join('')}</select></label><label style="margin:0;min-width:180px">Employee<select id="rfs"><option value="All">All employees</option>${E.map(e=>`<option value="${e.i}" ${String(e.i)===rf?'selected':''}>${esc(e.name)}</option>`).join('')}</select></label><button class="primary" id="ar" style="margin:0">＋ Add record</button><button class="xl" data-x="records-view">⬇ Download filtered Excel</button></div></div>
- <div class="card tw"><h3>OT records · ${cycleLabel} <span class="note">(${otCycle==='All'?`latest ${visible.length} of ${all.length}`:`${all.length} entries`})</span></h3><table><tr><th>Employee</th><th>Date</th><th>From</th><th>To</th><th>Time</th>${isHR?'<th>Amount</th>':''}<th>Remarks</th><th></th></tr>${visible.map(({e,x})=>`<tr><td><span style="display:inline-flex;gap:8px;align-items:center">${av(e.name,'sm')}${esc(e.name)}</span></td><td>${dt(x.d)}${x.out?' <span class="pill o">outside period</span>':''}</td><td>${tm(x.f)}</td><td>${tm(x.t)}</td><td>${hm(x.h)}</td>${isHR?`<td class="amt">${aed(x.h*e.rate)}</td>`:''}<td>${esc(x.r||'—')}</td><td><button data-er="${e.i}:${x.k}">✎ Edit</button></td></tr>`).join('')||`<tr><td colspan="${isHR?9:8}">No records match this payroll period and employee.</td></tr>`}</table></div>
+ return `<div class="card"><h3>Payroll-period records</h3><p class="note">Payroll cycles run from the 21st of the previous month through the 20th of the selected month, inclusive. Choose a cycle to see and export only those entries. When a cycle is selected, Add record defaults to a date within that cycle; the date remains editable.</p>${!isHR?'<p class="note">Only HR/Payroll admins can add, edit, or delete OT records.</p>':''}<div class="flex"><label style="margin:0;min-width:220px">Payroll period<select id="otCycle"><option value="All" ${otCycle==='All'?'selected':''}>All payroll periods</option>${cycles.map(c=>`<option value="${c.key}" ${c.key===otCycle?'selected':''}>${payrollCycleLabel(c)}</option>`).join('')}</select></label><label style="margin:0;min-width:180px">Employee<select id="rfs"><option value="All">All employees</option>${E.map(e=>`<option value="${e.i}" ${String(e.i)===rf?'selected':''}>${esc(e.name)}</option>`).join('')}</select></label>${isHR?'<button class="primary" id="ar" style="margin:0">＋ Add record</button>':''}<button class="xl" data-x="records-view">⬇ Download filtered Excel</button></div></div>
+ <div class="card tw"><h3>OT records · ${cycleLabel} <span class="note">(${otCycle==='All'?`latest ${visible.length} of ${all.length}`:`${all.length} entries`})</span></h3><table><tr><th>Employee</th><th>Date</th><th>From</th><th>To</th><th>Time</th>${isHR?'<th>Amount</th>':''}<th>Remarks</th>${isHR?'<th>Action</th>':''}</tr>${visible.map(({e,x})=>`<tr><td><span style="display:inline-flex;gap:8px;align-items:center">${av(e.name,'sm')}${esc(e.name)}</span></td><td>${dt(x.d)}${x.out?' <span class="pill o">outside period</span>':''}</td><td>${tm(x.f)}</td><td>${tm(x.t)}</td><td>${hm(x.h)}</td>${isHR?`<td class="amt">${aed(x.h*e.rate)}</td>`:''}<td>${esc(x.r||'—')}</td>${isHR?`<td><button data-er="${e.i}:${x.k}">✎ Edit</button></td>`:''}</tr>`).join('')||`<tr><td colspan="${isHR?8:6}">No records match this payroll period and employee.</td></tr>`}</table></div>
  <p class="note">Records marked “outside reporting period” are not counted in the existing overtime totals. The payroll-period filter above includes records by their date.</p>`
 }
 function hrRecords(){
@@ -300,9 +300,9 @@ function bind(){document.querySelectorAll('[data-i]').forEach(r=>r.onclick=ev=>{
  const d=$('dp');if(d)d.onchange=()=>{dep=d.value;draw()};
  document.querySelectorAll('[data-x]').forEach(x=>x.onclick=()=>exportXlsx(x.dataset.x));
  document.querySelectorAll('[data-ee]').forEach(x=>x.onclick=()=>empForm(+x.dataset.ee));
- document.querySelectorAll('[data-er]').forEach(x=>x.onclick=()=>{const[i,k]=x.dataset.er.split(':').map(Number);recForm(i,k)});
+ document.querySelectorAll('[data-er]').forEach(x=>x.onclick=()=>{if(!isHR){toast('Only authorized to HR/Payroll -Admins');return}const[i,k]=x.dataset.er.split(':').map(Number);recForm(i,k)});
  const ae=$('ae');if(ae)ae.onclick=()=>empForm(null);
- const ar=$('ar');if(ar)ar.onclick=()=>recForm(rf==='All'?null:+rf,null);
+ const ar=$('ar');if(ar)ar.onclick=()=>{if(!isHR){toast('Only authorized to HR/Payroll -Admins');return}recForm(rf==='All'?null:+rf,null)};
  const rs=$('rfs');if(rs)rs.onchange=()=>{rf=rs.value;draw()};
  const oc=$('otCycle');if(oc)oc.onchange=()=>{otCycle=oc.value;draw()};
  const hy=$('hrYear');if(hy)hy.onchange=()=>{hrYear=hy.value;draw()};
@@ -331,16 +331,17 @@ function empForm(i){const e=i==null?{name:'',dep:'',des:'',loc:'',mgr:'',rate:0}
   const n=$('fn').value.trim();if(!n)return 'Please enter a name.';
   const o={name:n,dep:$('fd').value.trim()||'—',des:$('fg').value.trim()||'—',loc:$('fl').value.trim(),mgr:$('fm').value.trim(),rate:isHR?Math.max(0,+$('fr').value||0):e.rate,recs:i==null?[]:D[i].recs};
   if(i==null){D.push(o);sel=D.length-1;tab='Employees'}else D[i]=o})}
-function recForm(i,k){const ne=k==null;const r=ne?[newRecordDate(),1020,1140,2,'']:D[i].recs[k];
+function recForm(i,k){if(!isHR){toast('Only authorized to HR/Payroll -Admins');return}const ne=k==null;const r=ne?[newRecordDate(),1020,1140,2,'']:D[i].recs[k];
  const eo=E.map(e=>`<option value="${e.i}" ${e.i===i?'selected':''}>${esc(e.name)}</option>`).join('');
  modal(ne?'Add OT record':'Edit OT record',`<label>Employee</label><select id="re" ${ne?'':'disabled'}>${eo}</select><label>Date</label><input id="rd" type="date" value="${r[0]}"><div class="two"><div><label>From</label><input id="rf1" type="time" value="${r[1]==null?'':tm(r[1])}"></div><div><label>To</label><input id="rt" type="time" value="${r[2]==null?'':tm(r[2])}"></div></div><label>OT hours (auto-calculated from From and To, you can adjust)</label><input id="rh" type="number" step="0.01" min="0" value="${r[3]}"><div class="note" id="rn">${hm(r[3])}</div><label>Remarks</label><input id="rr" value="${esc(r[4]||'')}">`,()=>{
+  if(!isHR)return 'Only authorized to HR/Payroll -Admins';
   const d=$('rd').value,h=+$('rh').value;if(!d)return 'Please pick a date.';if(!(h>0))return 'OT hours must be more than 0.';
   const ei=+$('re').value,rec=[d,fromT($('rf1').value),fromT($('rt').value),Math.round(h*100)/100,$('rr').value.trim()];
   if(ne)D[ei].recs.push(rec);else D[i].recs[k]=rec},
   ne?'':`<button class="red" id="md">Delete</button>`);
  const calc=()=>{const a=fromT($('rf1').value),b=fromT($('rt').value);if(a==null||b==null)return;let m=b-a;if(m<0)m+=1440;$('rh').value=Math.round(m/60*100)/100;$('rn').textContent=hm(m/60)};
  $('rf1').onchange=calc;$('rt').onchange=calc;$('rh').oninput=()=>$('rn').textContent=hm(+$('rh').value||0);
- const md=$('md');if(md){let arm=0;md.onclick=()=>{if(!arm){arm=1;md.textContent='Tap again to delete';return}D[i].recs.splice(k,1);$('modal').innerHTML='';save();build();draw();toast('Record deleted.')}}}
+ const md=$('md');if(md){let arm=0;md.onclick=()=>{if(!isHR){toast('Only authorized to HR/Payroll -Admins');return}if(!arm){arm=1;md.textContent='Tap again to delete';return}D[i].recs.splice(k,1);$('modal').innerHTML='';save();build();draw();toast('Record deleted.')}}}
 function downloadWorkbook(wb,name){
  const blob=new Blob([XLSX.write(wb,{bookType:'xlsx',type:'array'})],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
  const url=URL.createObjectURL(blob),a=document.createElement('a');

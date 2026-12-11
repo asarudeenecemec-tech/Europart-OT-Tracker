@@ -34,7 +34,8 @@ service cloud.firestore {
     }
 
     match /records/{recordId} {
-      allow read, write: if signedIn();
+      allow read: if signedIn();
+      allow create, update, delete: if isAdmin();
     }
 
     match /payroll/{employeeId} {
